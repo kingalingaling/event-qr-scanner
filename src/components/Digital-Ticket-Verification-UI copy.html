@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TicketVerify</title>
+    <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+    <script>tailwind.config={theme:{extend:{colors:{primary:'#2D4B8E',secondary:'#F97316'},borderRadius:{'none':'0px','sm':'4px',DEFAULT:'8px','md':'12px','lg':'16px','xl':'20px','2xl':'24px','3xl':'32px','full':'9999px','button':'8px'}}}}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/4.6.0/remixicon.min.css">
+    <style>
+        :where([class^="ri-"])::before { content: "\f3c2"; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F8F9FA;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Poppins', sans-serif;
+        }
+        .scanner-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .scanner-frame {
+            width: 80%;
+            height: 50%;
+            border: 2px solid white;
+            border-radius: 16px;
+            box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+        .scanner-frame::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.8);
+            animation: scan 2s infinite;
+        }
+        @keyframes scan {
+            0% { top: 0; }
+            50% { top: 100%; }
+            100% { top: 0; }
+        }
+        .scanner-corner {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: white;
+        }
+        .top-left {
+            top: -2px;
+            left: -2px;
+            border-top: 2px solid;
+            border-left: 2px solid;
+        }
+        .top-right {
+            top: -2px;
+            right: -2px;
+            border-top: 2px solid;
+            border-right: 2px solid;
+        }
+        .bottom-left {
+            bottom: -2px;
+            left: -2px;
+            border-bottom: 2px solid;
+            border-left: 2px solid;
+        }
+        .bottom-right {
+            bottom: -2px;
+            right: -2px;
+            border-bottom: 2px solid;
+            border-right: 2px solid;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="relative min-h-screen w-full max-w-[375px] mx-auto bg-white overflow-hidden">
+        <!-- Ticket Scan Screen -->
+        <div class="fixed top-0 w-full bg-primary text-white z-10 px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center">
+                <button id="backButton" class="w-8 h-8 flex items-center justify-center mr-2 cursor-pointer">
+                    <i class="ri-arrow-left-line ri-lg"></i>
+                </button>
+                <h1 class="text-lg font-semibold">Scan Tickets</h1>
+            </div>
+            <div class="flex items-center">
+                <button id="flashButton" class="w-8 h-8 flex items-center justify-center cursor-pointer">
+                    <i class="ri-flashlight-line ri-lg"></i>
+                </button>
+                <button id="settingsButton" class="w-8 h-8 flex items-center justify-center ml-2 cursor-pointer">
+                    <i class="ri-settings-3-line ri-lg"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Camera View -->
+        <div class="relative pt-[50px] pb-[70px] h-screen w-full">
+            <div class="relative h-full w-full bg-black">
+                <!-- Camera Feed Placeholder -->
+                <div class="absolute inset-0 flex items-center justify-center">
+                    <div class="scanner-overlay">
+                        <div class="scanner-frame">
+                            <div class="scanner-corner top-left"></div>
+                            <div class="scanner-corner top-right"></div>
+                            <div class="scanner-corner bottom-left"></div>
+                            <div class="scanner-corner bottom-right"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Event Info Banner -->
+                <div class="absolute top-4 left-0 right-0 mx-auto w-[90%] bg-black/70 backdrop-blur-sm text-white rounded-lg p-3">
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 flex items-center justify-center bg-primary rounded-full">
+                            <i class="ri-calendar-event-fill ri-lg"></i>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-medium">Tech Conference 2025</h3>
+                            <p class="text-xs text-gray-300">June 15, 2025 • 230/500 checked in</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Scan Instructions -->
+                <div class="absolute bottom-28 left-0 right-0 mx-auto text-center text-white">
+                    <p class="text-sm">Position QR code within the frame</p>
+                </div>
+            </div>
+            
+            <!-- Scan Results Panel -->
+            <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-xl shadow-lg transform transition-transform duration-300" style="height: 280px;">
+                <div class="flex justify-between items-center p-4 border-b">
+                    <h2 class="text-base font-semibold">Recent Scans</h2>
+                    <div class="flex">
+                        <span class="text-xs bg-green-100 text-green-800 py-1 px-2 rounded-full mr-2">
+                            <span class="font-medium">46</span> Valid
+                        </span>
+                        <span class="text-xs bg-red-100 text-red-800 py-1 px-2 rounded-full">
+                            <span class="font-medium">3</span> Invalid
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- Latest Scan Result -->
+                <div id="latestScan" class="p-4 bg-green-50 border-l-4 border-green-500">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 flex items-center justify-center bg-green-100 rounded-full">
+                                <i class="ri-check-line ri-lg text-green-600"></i>
+                            </div>
+                            <div class="ml-3">
+                                <h3 class="text-sm font-medium">Emily Richardson</h3>
+                                <p class="text-xs text-gray-500">Ticket #TK-2025-06789</p>
+                            </div>
+                        </div>
+                        <span class="text-xs text-gray-500">Just now</span>
+                    </div>
+                </div>
+                
+                <!-- Recent Scans List -->
+                <div class="overflow-y-auto" style="height: 170px;">
+                    <div class="p-3 border-b">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-8 h-8 flex items-center justify-center bg-green-100 rounded-full">
+                                    <i class="ri-check-line text-green-600"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-medium">Michael Johnson</h3>
+                                    <p class="text-xs text-gray-500">Ticket #TK-2025-06788</p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-gray-500">1m ago</span>
+                        </div>
+                    </div>
+                    
+                    <div class="p-3 border-b">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-8 h-8 flex items-center justify-center bg-yellow-100 rounded-full">
+                                    <i class="ri-error-warning-line text-yellow-600"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-medium">Sarah Williams</h3>
+                                    <p class="text-xs text-gray-500">Ticket #TK-2025-06785 <span class="text-yellow-600">Duplicate</span></p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-gray-500">3m ago</span>
+                        </div>
+                    </div>
+                    
+                    <div class="p-3 border-b">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-8 h-8 flex items-center justify-center bg-green-100 rounded-full">
+                                    <i class="ri-check-line text-green-600"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-medium">David Thompson</h3>
+                                    <p class="text-xs text-gray-500">Ticket #TK-2025-06784</p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-gray-500">5m ago</span>
+                        </div>
+                    </div>
+                    
+                    <div class="p-3 border-b">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-8 h-8 flex items-center justify-center bg-red-100 rounded-full">
+                                    <i class="ri-close-line text-red-600"></i>
+                                </div>
+                                <div class="ml-3">
+                                    <h3 class="text-sm font-medium">Jessica Martinez</h3>
+                                    <p class="text-xs text-gray-500">Ticket #TK-2025-06780 <span class="text-red-600">Invalid</span></p>
+                                </div>
+                            </div>
+                            <span class="text-xs text-gray-500">8m ago</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bottom Tab Bar -->
+        <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-10">
+            <div class="grid grid-cols-4 h-[60px] max-w-[375px] mx-auto">
+                <a href="#" class="flex flex-col items-center justify-center cursor-pointer">
+                    <div class="w-6 h-6 flex items-center justify-center">
+                        <i class="ri-home-4-line"></i>
+                    </div>
+                    <span class="text-xs mt-1">Home</span>
+                </a>
+                <a href="#" class="flex flex-col items-center justify-center cursor-pointer">
+                    <div class="w-6 h-6 flex items-center justify-center">
+                        <i class="ri-calendar-line"></i>
+                    </div>
+                    <span class="text-xs mt-1">Events</span>
+                </a>
+                <a href="#" class="flex flex-col items-center justify-center cursor-pointer text-primary">
+                    <div class="w-6 h-6 flex items-center justify-center">
+                        <i class="ri-qr-scan-line"></i>
+                    </div>
+                    <span class="text-xs mt-1">Scan</span>
+                </a>
+                <a href="#" class="flex flex-col items-center justify-center cursor-pointer">
+                    <div class="w-6 h-6 flex items-center justify-center">
+                        <i class="ri-user-line"></i>
+                    </div>
+                    <span class="text-xs mt-1">Profile</span>
+                </a>
+            </div>
+        </div>
+        
+        <!-- Success Modal (Hidden by default) -->
+        <div id="successModal" class="fixed inset-0 flex items-center justify-center z-50 bg-black/50 hidden">
+            <div class="bg-white rounded-lg w-[320px] overflow-hidden">
+                <div class="bg-green-500 p-6 flex flex-col items-center">
+                    <div class="w-16 h-16 flex items-center justify-center bg-white rounded-full mb-2">
+                        <i class="ri-check-line ri-2x text-green-500"></i>
+                    </div>
+                    <h3 class="text-white text-lg font-semibold">Valid Ticket</h3>
+                </div>
+                <div class="p-6">
+                    <div class="mb-4">
+                        <h4 class="text-sm font-medium text-gray-500">ATTENDEE</h4>
+                        <p class="text-base font-semibold">Emily Richardson</p>
+                    </div>
+                    <div class="mb-4">
+                        <h4 class="text-sm font-medium text-gray-500">TICKET TYPE</h4>
+                        <p class="text-base font-semibold">VIP Pass</p>
+                    </div>
+                    <div class="mb-4">
+                        <h4 class="text-sm font-medium text-gray-500">TICKET ID</h4>
+                        <p class="text-base font-semibold">TK-2025-06789</p>
+                    </div>
+                    <button id="closeModalButton" class="w-full py-3 bg-primary text-white rounded-button font-medium mt-2 cursor-pointer">
+                        Continue Scanning
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script id="scannerFunctionality">
+        document.addEventListener('DOMContentLoaded', function() {
+            // Toggle flash button
+            const flashButton = document.getElementById('flashButton');
+            let flashOn = false;
+            
+            flashButton.addEventListener('click', function() {
+                flashOn = !flashOn;
+                if (flashOn) {
+                    flashButton.innerHTML = '<i class="ri-flashlight-fill ri-lg"></i>';
+                } else {
+                    flashButton.innerHTML = '<i class="ri-flashlight-line ri-lg"></i>';
+                }
+            });
+            
+            // Back button functionality
+            const backButton = document.getElementById('backButton');
+            backButton.addEventListener('click', function() {
+                // In a real app, this would navigate back
+                console.log('Navigate back');
+            });
+            
+            // Simulate scan detection
+            setTimeout(function() {
+                showSuccessModal();
+            }, 3000);
+        });
+    </script>
+    
+    <script id="modalFunctionality">
+        document.addEventListener('DOMContentLoaded', function() {
+            const successModal = document.getElementById('successModal');
+            const closeModalButton = document.getElementById('closeModalButton');
+            
+            // Function to show success modal
+            window.showSuccessModal = function() {
+                successModal.classList.remove('hidden');
+                // Play success sound
+                const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEA...>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TicketVerify</title>
+    <script src="https://cdn.tailwindcss.com/3.4.16"></script>
+    <script>tailwind.config={theme:{extend:{colors:{primary:'#2D4B8E',secondary:'#FF6B35'},borderRadius:{'none':'0px','sm':'4px',DEFAULT:'8px','md':'12px','lg':'16px','xl':'20px','2xl':'24px','3xl':'32px','full':'9999px','button':'8px'}}}}</script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/remixicon/4.6.0/remixicon.min.css">
+    <style>
+        :where([class^="ri-"])::before { content: "\f3c2"; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F8F9FA;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: 'Poppins', sans-serif;
+        }
+        .camera-viewport {
+            position: relative;
+            overflow: hidden;
+            background-color: #000;
+        }
+        .scan-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70%;
+            height: 70%;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 16px;
+            box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+        }
+        .scan-line {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, rgba(45, 75, 142, 0), rgba(45, 75, 142, 1), rgba(45, 75, 142, 0));
+            animation: scan 2s linear infinite;
+        }
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+        .scan-corners::before,
+        .scan-corners::after,
+        .scan-corners span::before,
+        .scan-corners span::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-color: #fff;
+            border-style: solid;
+        }
+        .scan-corners::before {
+            top: 0;
+            left: 0;
+            border-width: 2px 0 0 2px;
+        }
+        .scan-corners::after {
+            top: 0;
+            right: 0;
+            border-width: 2px 2px 0 0;
+        }
+        .scan-corners span::before {
+            bottom: 0;
+            left: 0;
+            border-width: 0 0 2px 2px;
+        }
+        .scan-corners span::after {
+            bottom: 0;
+            right: 0;
+            border-width: 0 2px 2px 0;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+    <!-- Navigation Bar -->
+    <nav class="fixed top-0 w-full bg-white shadow-md z-50">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="text-xl font-['Pacifico'] text-primary">logo</div>
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100">
+                    <i class="ri-notification-3-line text-gray-600"></i>
+                </div>
+                <div class="w-8 h-8 rounded-full overflow-hidden">
+                    <img src="https://readdy.ai/api/search-image?query=professional%20headshot%20of%20a%20young%20event%20organizer%2C%20high%20quality%20portrait%2C%20neutral%20expression%2C%20business%20casual&width=100&height=100&seq=1&orientation=squarish" alt="Profile" class="w-full h-full object-cover">
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="pt-16 pb-16">
+        <!-- Ticket Scan Screen -->
+        <div class="camera-viewport h-[350px] relative">
+            <img src="https://readdy.ai/api/search-image?query=crowd%20at%20a%20concert%20or%20event%2C%20dark%20venue%20with%20stage%20lights%2C%20seen%20through%20a%20camera%20viewfinder%2C%20scanning%20perspective&width=375&height=350&seq=2&orientation=landscape" alt="Camera View" class="w-full h-full object-cover">
+            
+            <div class="scan-overlay">
+                <div class="scan-line"></div>
+                <div class="scan-corners"><span></span></div>
+            </div>
+            
+            <div class="absolute top-4 left-4 flex flex-col items-start">
+                <div class="bg-black bg-opacity-50 text-white px-3 py-1 rounded-full text-xs mb-2">
+                    <i class="ri-flashlight-line mr-1"></i> Tap for flash
+                </div>
+            </div>
+            
+            <div class="absolute bottom-4 right-4">
+                <button class="bg-white rounded-full w-12 h-12 flex items-center justify-center shadow-lg">
+                    <i class="ri-camera-switch-line text-primary text-xl"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Scan Results -->
+        <div class="bg-white rounded-t-xl -mt-4 relative z-10 shadow-lg px-4 py-5">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-lg font-semibold">Ticket Scanner</h2>
+                <div class="flex space-x-2">
+                    <button class="bg-gray-100 p-2 rounded-full w-8 h-8 flex items-center justify-center">
+                        <i class="ri-settings-3-line text-gray-600"></i>
+                    </button>
+                    <button class="bg-gray-100 p-2 rounded-full w-8 h-8 flex items-center justify-center">
+                        <i class="ri-history-line text-gray-600"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Event Selector -->
+            <div class="mb-6">
+                <div class="relative">
+                    <button class="w-full bg-gray-50 border border-gray-200 rounded-button py-3 px-4 flex justify-between items-center">
+                        <div class="flex items-center">
+                            <div class="w-8 h-8 bg-primary bg-opacity-10 rounded-full flex items-center justify-center mr-3">
+                                <i class="ri-calendar-event-line text-primary"></i>
+                            </div>
+                            <span class="font-medium">Summer Music Festival 2025</span>
+                        </div>
+                        <i class="ri-arrow-down-s-line text-gray-500"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Scan Status -->
+            <div class="bg-green-50 border border-green-100 rounded-xl p-4 mb-6">
+                <div class="flex items-start">
+                    <div class="w-10 h-10 bg-green-500 rounded-full flex items-center justify-center mr-3 mt-1">
+                        <i class="ri-check-line text-white text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h3 class="font-semibold text-green-800">Valid Ticket</h3>
+                        <p class="text-green-700 text-sm">Ticket successfully verified</p>
+                        <div class="mt-2 flex items-center text-xs text-green-600">
+                            <span>Ticket #T-24859</span>
+                            <span class="mx-2">•</span>
+                            <span>VIP Access</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Recent Scans -->
+            <div>
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="font-medium text-gray-700">Recent Scans</h3>
+                    <button class="text-primary text-sm font-medium">View All</button>
+                </div>
+                
+                <div class="space-y-3">
+                    <!-- Scan Item 1 -->
+                    <div class="flex items-center p-3 bg-gray-50 rounded-xl">
+                        <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                            <i class="ri-check-line text-green-500"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between">
+                                <span class="font-medium">Emily Johnson</span>
+                                <span class="text-xs text-gray-500">2:34 PM</span>
+                            </div>
+                            <div class="text-xs text-gray-500">Ticket #T-24859 • VIP Access</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Scan Item 2 -->
+                    <div class="flex items-center p-3 bg-gray-50 rounded-xl">
+                        <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center mr-3">
+                            <i class="ri-close-line text-red-500"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between">
+                                <span class="font-medium">Michael Thompson</span>
+                                <span class="text-xs text-gray-500">2:31 PM</span>
+                            </div>
+                            <div class="text-xs text-gray-500">Ticket #T-24853 • Invalid</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Scan Item 3 -->
+                    <div class="flex items-center p-3 bg-gray-50 rounded-xl">
+                        <div class="w-8 h-8 rounded-full bg-yellow-100 flex items-center justify-center mr-3">
+                            <i class="ri-error-warning-line text-yellow-500"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between">
+                                <span class="font-medium">Sophia Martinez</span>
+                                <span class="text-xs text-gray-500">2:28 PM</span>
+                            </div>
+                            <div class="text-xs text-gray-500">Ticket #T-24851 • Already Scanned</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Scan Item 4 -->
+                    <div class="flex items-center p-3 bg-gray-50 rounded-xl">
+                        <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                            <i class="ri-check-line text-green-500"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between">
+                                <span class="font-medium">Daniel Wilson</span>
+                                <span class="text-xs text-gray-500">2:25 PM</span>
+                            </div>
+                            <div class="text-xs text-gray-500">Ticket #T-24850 • General Admission</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Scan Item 5 -->
+                    <div class="flex items-center p-3 bg-gray-50 rounded-xl">
+                        <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center mr-3">
+                            <i class="ri-check-line text-green-500"></i>
+                        </div>
+                        <div class="flex-1">
+                            <div class="flex justify-between">
+                                <span class="font-medium">Olivia Brown</span>
+                                <span class="text-xs text-gray-500">2:22 PM</span>
+                            </div>
+                            <div class="text-xs text-gray-500">Ticket #T-24848 • General Admission</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Tab Bar -->
+    <div class="fixed bottom-0 w-full bg-white border-t border-gray-200 shadow-lg z-50">
+        <div class="grid grid-cols-5 h-16">
+            <a href="#" class="flex flex-col items-center justify-center">
+                <div class="w-6 h-6 flex items-center justify-center">
+                    <i class="ri-home-4-line text-gray-400"></i>
+                </div>
+                <span class="text-xs mt-1 text-gray-400">Home</span>
+            </a>
+            <a href="#" class="flex flex-col items-center justify-center">
+                <div class="w-6 h-6 flex items-center justify-center">
+                    <i class="ri-calendar-event-line text-gray-400"></i>
+                </div>
+                <span class="text-xs mt-1 text-gray-400">Events</span>
+            </a>
+            <a href="#" class="flex flex-col items-center justify-center">
+                <div class="w-12 h-12 bg-primary rounded-full flex items-center justify-center -mt-5 shadow-lg">
+                    <i class="ri-qr-scan-2-line text-white text-xl"></i>
+                </div>
+                <span class="text-xs mt-1 text-primary font-medium">Scan</span>
+            </a>
+            <a href="#" class="flex flex-col items-center justify-center">
+                <div class="w-6 h-6 flex items-center justify-center">
+                    <i class="ri-bar-chart-2-line text-gray-400"></i>
+                </div>
+                <span class="text-xs mt-1 text-gray-400">Analytics</span>
+            </a>
+            <a href="#" class="flex flex-col items-center justify-center">
+                <div class="w-6 h-6 flex items-center justify-center">
+                    <i class="ri-user-3-line text-gray-400"></i>
+                </div>
+                <span class="text-xs mt-1 text-gray-400">Profile</span>
+            </a>
+        </div>
+    </div>
+
+    <script id="scanner-functionality">
+        document.addEventListener('DOMContentLoaded', function() {
+            // Simulate camera flash functionality
+            const flashButton = document.querySelector('.ri-flashlight-line').parentElement;
+            let flashOn = false;
+            
+            flashButton.addEventListener('click', function() {
+                flashOn = !flashOn;
+                if (flashOn) {
+                    this.innerHTML = '<i class="ri-flashlight-fill mr-1"></i> Flash on';
+                    this.classList.add('bg-primary');
+                    this.classList.remove('bg-black', 'bg-opacity-50');
+                } else {
+                    this.innerHTML = '<i class="ri-flashlight-line mr-1"></i> Tap for flash';
+                    this.classList.remove('bg-primary');
+                    this.classList.add('bg-black', 'bg-opacity-50');
+                }
+            });
+            
+            // Simulate camera switch functionality
+            const switchCameraButton = document.querySelector('.ri-camera-switch-line').parentElement;
+            switchCameraButton.addEventListener('click', function() {
+                // Animation to simulate camera switching
+                const cameraView = document.querySelector('.camera-viewport img');
+                cameraView.style.transition = 'opacity 0.3s ease';
+                cameraView.style.opacity = '0';
+                
+                setTimeout(() => {
+                    cameraView.style.opacity = '1';
+                }, 300);
+            });
+        });
+    </script>
+    
+    <script id="event-selector">
+        document.addEventListener('DOMContentLoaded', function() {
+            const eventSelector = document.querySelector('.event-selector button');
+            if (eventSelector) {
+                eventSelector.addEventListener('click', function() {
+                    // This would typically open a dropdown or modal
+                    // For demo purposes, we'll just toggle a class
+                    this.classList.toggle('bg-gray-100');
+                });
+            }
+        });
+    </script>
+    
+    <script id="tab-bar-navigation">
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabItems = document.querySelectorAll('.grid-cols-5 a');
+            
+            tabItems.forEach(item => {
+                item.addEventListener('click', function(e) {
+                    // Prevent default only for demo purposes
+                    e.preventDefault();
+                    
+                    // Reset all tabs
+                    tabItems.forEach(tab => {
+                        const icon = tab.querySelector('i');
+                        const text = tab.querySelector('span');
+                        
+                        if (icon) icon.classList.add('text-gray-400');
+                        if (icon) icon.classList.remove('text-primary');
+                        if (text) text.classList.add('text-gray-400');
+                        if (text) text.classList.remove('text-primary', 'font-medium');
+                    });
+                    
+                    // Highlight selected tab
+                    const icon = this.querySelector('i');
+                    const text = this.querySelector('span');
+                    
+                    if (icon && !icon.parentElement.classList.contains('bg-primary')) {
+                        icon.classList.remove('text-gray-400');
+                        icon.classList.add('text-primary');
+                    }
+                    
+                    if (text) {
+                        text.classList.remove('text-gray-400');
+                        text.classList.add('text-primary', 'font-medium');
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
